@@ -1,0 +1,909 @@
+Table of Contents
+Adding Mock Users
+Overview
+Key Features
+Authentication Model
+Phone Number Format
+API Key
+Authorized Users
+Authentication Errors
+Request Models
+Response Models
+Shared Models
+1. Get Internal Histories
+2. Get Raw Contexts
+3. Submit Locations
+Error Response Format
+Common Error Codes
+Error Examples
+How It Works
+Pagination Parameters
+Pagination Flow Example
+Best Practices
+Complete Workflow Example
+JavaScript/TypeScript Example
+Filtering Examples
+Version 1.0.0
+Authentication
+Data Models
+Endpoints
+Error Handling
+Pagination
+Examples
+Rate Limiting
+Changelog
+Acknowledgements
+Internal API Documentation
+Complete reference guide for the Internal API endpoints, providing access to user histories and raw context data.
+
+Adding Mock Users
+To view mock users data for testing, accept their friend requests! You should see these from the Add Friends screen.
+
+Overview
+The Internal API provides programmatic access to user engagement histories and raw context data. It's designed for internal use and requires authentication via phone number and API key.
+
+Key Features
+Authentication
+All endpoints require authentication via phone number and API key in the request body.
+
+Authentication Model
+{
+  "auth": {
+    "phone_number": "string (E.164 format)",
+    "api_key": "UUID"
+  }
+}
+Phone Number Format
+Phone numbers must be in E.164 format (e.g., +12345678901). The + prefix is optional in the API.
+
+API Key
+Each authorized user has a unique API key (UUID format). Contact your administrator to obtain your API key.
+
+Authorized Users
+To obtain your API key, reach out to Ben or Sohan.
+
+Authentication Errors
+404 Not Found: User not found (invalid phone number)
+401 Unauthorized: Invalid API key
+Data Models
+This section describes all data models used in the Internal API. Models are organized by their usage context.
+
+Request Models
+InternalEndpointsAuth
+Authentication credentials required for all requests.
+
+Field	Type	Required	Description
+phone_number	string	✅ Yes	Phone number in E.164 format (e.g., +12345678901)
+api_key	UUID	✅ Yes	Unique API key for authentication
+Example:
+
+{
+  "phone_number": "+12345678901",
+  "api_key": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+}
+BlockScope
+Enumeration defining the scope of data access.
+
+Value	Description
+"self"	Returns only the authenticated user's own data
+"network"	Returns data from the user's network (friends/connections)
+Default: "self"
+
+BlockFilters
+Filter criteria for narrowing down history results.
+
+Field	Type	Required	Description
+data_source_names	string[]	❌ No	Filter by specific data source names (e.g., ["spotify", "youtube"])
+data_source_categories	string[]	❌ No	Filter by data source categories (e.g., ["music", "video"])
+is_liked	boolean	❌ No	Filter by liked status (true = only liked, false = only not liked, null = all)
+Available Data Source Names:
+
+"tiktok", "applemusic", "spotify", "youtube", "doordash", "chess", "prizepicks", "fliff", "snackpass", "clashroyale", "ubereats", "grubhub", and more...
+Available Data Source Categories:
+
+"music", "video", "food", "betting", "gaming"
+Example:
+
+{
+  "data_source_categories": ["music", "video"],
+  "is_liked": true
+}
+GetInternalHistories
+Request model for fetching user engagement histories.
+
+Field	Type	Required	Default	Description
+auth	InternalEndpointsAuth	✅ Yes	-	Authentication credentials
+scope	BlockScope	❌ No	"self"	Data scope (self or network)
+filters	BlockFilters	❌ No	null	Filter criteria
+descending	boolean	❌ No	true	Sort order (true = newest first)
+limit	integer	❌ No	20	Number of items per page (1-100)
+id	UUID	❌ No	null	Cursor ID for pagination
+timestamp	datetime	❌ No	null	Cursor timestamp for pagination
+GetRawContexts
+Request model for fetching raw context data.
+
+Field	Type	Required	Description
+auth	InternalEndpointsAuth	✅ Yes	Authentication credentials
+block_ids	UUID[]	✅ Yes	Array of block IDs (1-100 items)
+Response Models
+GetInternalHistoriesResponse
+Response containing paginated history items.
+
+Field	Type	Description
+items	HistoryItem[]	Array of history entries
+cursor	Cursor	Pagination cursor for next page
+GetRawContextsResponse
+Response containing raw context data for requested media items.
+
+Field	Type	Description
+items	RawContextItem[]	Array of raw context entries (one per requested ID)
+HistoryItem
+Individual history entry with media and engagement information.
+
+Field	Type	Description
+id	UUID	Unique identifier for the history entry
+user_info	UserInfo	User information who engaged with the content
+media_info	MediaInfo	Detailed media information
+engagement_info	EngagementInfo	Engagement statistics
+UserInfo
+User information structure.
+
+Field	Type	Required	Description
+user_id	UUID	✅ Yes	User ID
+first_name	string	✅ Yes	User's first name
+last_name	string	✅ Yes	User's last name
+profile_picture	string | null	❌ No	URL to user's profile picture
+RawContextItem
+Individual raw context response item.
+
+Field	Type	Description
+id	UUID	Media ID (matches request ID)
+raw_context	RawContext | null	Raw context data (null if not available)
+Cursor
+Pagination cursor for retrieving next page.
+
+Field	Type	Description
+limit	integer	Number of items requested (1-5000)
+timestamp	datetime | null	Timestamp of the last item (for next page)
+id	UUID | null	ID of the last item (for next page). Only include in pagination requests when non-null.
+descending	boolean	Sort order used
+Shared Models
+MediaInfo
+Complete media information structure returned in history responses.
+
+Field	Type	Description
+display	MediaDisplay	Display information (thumbnail, audio, video, text)
+data_source_name	string	Data source name (e.g., "spotify", "youtube")
+data_source_category	string	Data source category (e.g., "music", "video")
+metadata	MediaMetadata | null	Optional metadata (creator, collection, tags)
+MediaDisplay
+Display information for media items.
+
+Field	Type	Description
+thumbnail	ThumbnailInfo	Thumbnail image information
+audio	AudioInfo | null	Audio file information (if applicable)
+video	VideoInfo | null	Video file information (if applicable)
+text	TextInfo	Text information (titles, description)
+ThumbnailInfo
+Field	Type	Description
+url	string	URL to the thumbnail image
+AudioInfo
+Field	Type	Description
+url	string	URL to the audio file
+VideoInfo
+Video information structure.
+
+Field	Type	Description
+data	VideoData	Video data object containing video details
+VideoData
+Detailed video data structure.
+
+Field	Type	Description
+video_hash	string	Unique hash identifier for the video
+width	integer	Video width in pixels
+height	integer	Video height in pixels
+duration_seconds	integer	Duration in seconds
+aspect_ratio_numerator	integer	Aspect ratio numerator
+aspect_ratio_denominator	integer	Aspect ratio denominator
+format	string	Video format (e.g., "mp4")
+cloudfront_url	string	CloudFront URL for the video
+starting_frame_url	string	URL to the starting frame/thumbnail
+TextInfo
+Field	Type	Description
+short_title	string	Short title of the media
+long_title	string	Full/long title of the media
+description	string	Description of the media
+MediaMetadata
+Optional metadata for media items.
+
+Field	Type	Required	Description
+media_id	UUID	✅ Yes	Unique identifier for the media item
+creator	string | null	❌ No	Creator/artist name
+collection_title	string | null	❌ No	Album/collection title
+tags	string[] | null	❌ No	Array of tags
+EngagementInfo
+User engagement statistics for a media item.
+
+Field	Type	Description
+count	integer	Total number of engagements
+first_engaged_at	datetime	Timestamp of first engagement
+last_engaged_at	datetime	Timestamp of most recent engagement
+is_liked	boolean	Whether the item is currently liked
+liked_at	datetime | null	Timestamp when item was liked (if applicable)
+RawContext
+Raw context data for media items.
+
+Field	Type	Description
+summary	string | null	Text summary of the media
+json_context	object | null	Structured JSON context data (varies by data source)
+Endpoints
+1. Get Internal Histories
+Retrieve paginated user engagement histories with filtering and scope options.
+
+Endpoint
+POST /v1/recsys/internal/histories
+Request Body
+{
+  "auth": {
+    "phone_number": "string",
+    "api_key": "UUID"
+  },
+  "scope": "self | network",
+  "filters": {
+    "data_source_names": ["string"],
+    "data_source_categories": ["string"],
+    "is_liked": boolean
+  },
+  "descending": boolean,
+  "limit": integer,
+  "id": "UUID",
+  "timestamp": "ISO 8601 datetime"
+}
+Request Parameters
+Parameter	Type	Required	Default	Description
+auth	object	✅ Yes	-	Authentication credentials
+auth.phone_number	string	✅ Yes	-	Phone number in E.164 format
+auth.api_key	UUID	✅ Yes	-	API key for authentication
+scope	enum	❌ No	"self"	Data scope: "self" or "network"
+filters	object	❌ No	null	Filter criteria (see BlockFilters)
+filters.data_source_names	array[string]	❌ No	null	Filter by data source names
+filters.data_source_categories	array[string]	❌ No	null	Filter by data source categories
+filters.is_liked	boolean	❌ No	null	Filter by liked status
+descending	boolean	❌ No	true	Sort order (true = newest first)
+limit	integer	❌ No	20	Number of items per page (1-100)
+id	UUID	❌ No	null	Cursor ID for pagination
+timestamp	datetime	❌ No	null	Cursor timestamp for pagination
+Response
+{
+  "items": [
+    {
+      "id": "UUID",
+      "user_info": {\n        "user_id": "UUID",\n        "first_name": "string",\n        "last_name": "string",\n        "profile_picture": "string | null"\n      },\n      "media_info": {
+        "display": {
+          "thumbnail": {
+            "url": "string"
+          },
+          "audio": {
+            "url": "string"
+          },
+          "video": {
+            "data": {
+              "video_hash": "string",
+              "width": integer,
+              "height": integer,
+              "duration_seconds": integer,
+              "aspect_ratio_numerator": integer,
+              "aspect_ratio_denominator": integer,
+              "format": "string",
+              "cloudfront_url": "string",
+              "starting_frame_url": "string"
+            }
+          },
+          "text": {
+            "short_title": "string",
+            "long_title": "string",
+            "description": "string"
+          }
+        },
+        "data_source_name": "string",
+        "data_source_category": "string",
+        "metadata": {
+          "media_id": "UUID",
+          "creator": "string",
+          "collection_title": "string",
+          "tags": ["string"]
+        }
+      },
+      "engagement_info": {
+        "count": integer,
+        "first_engaged_at": "ISO 8601 datetime",
+        "last_engaged_at": "ISO 8601 datetime",
+        "is_liked": boolean,
+        "liked_at": "ISO 8601 datetime | null"
+      }
+    }
+  ],
+  "cursor": {
+    "limit": integer,
+    "timestamp": "ISO 8601 datetime | null",
+    "id": "UUID | null",
+    "descending": boolean
+  }
+}
+Response Fields
+Items Array:
+
+Each item is a HistoryItem containing id, user_info (UserInfo), media_info (MediaInfo), and engagement_info (EngagementInfo)
+Cursor Object:
+
+See Cursor model for pagination details
+Status Codes
+200 OK: Success
+400 Bad Request: Invalid request parameters
+401 Unauthorized: Invalid API key
+404 Not Found: User not found
+500 Internal Server Error: Server error
+Example Request
+curl -X POST "https://wdf7zt4d64.execute-api.us-east-1.amazonaws.com/v1/recsys/internal/histories" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "auth": {
+      "phone_number": "+12345678901",
+      "api_key": "your-api-key-here"
+    },
+    "scope": "self",
+    "filters": {
+      "data_source_categories": ["music", "video"],
+      "is_liked": true
+    },
+    "descending": true,
+    "limit": 20
+  }'
+Example Response
+{
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "user_info": {
+        "user_id": "00000000-0000-0000-0000-000000000000",
+        "first_name": "John",
+        "last_name": "Doe",
+        "profile_picture": "https://example.com/profile.jpg"
+      },
+      "media_info": {
+        "display": {
+          "thumbnail": {
+            "url": "https://example.com/thumbnail.jpg"
+          },
+          "audio": {
+            "url": "https://example.com/audio.mp3"
+          },
+          "video": null,
+          "text": {
+            "short_title": "Song Title",
+            "long_title": "Song Title - Artist Name",
+            "description": "A great song from the artist's latest album"
+          }
+        },
+        "data_source_name": "spotify",
+        "data_source_category": "music",
+        "metadata": {
+          "media_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          "creator": "Artist Name",
+          "collection_title": "Album Name",
+          "tags": ["pop", "indie"]
+        }
+      },
+      "engagement_info": {
+        "count": 15,
+        "first_engaged_at": "2024-01-15T10:30:00Z",
+        "last_engaged_at": "2024-01-20T14:45:00Z",
+        "is_liked": true,
+        "liked_at": "2024-01-18T09:20:00Z"
+      }
+    }
+  ],
+  "cursor": {
+    "limit": 20,
+    "timestamp": "2024-01-20T14:45:00Z",
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "descending": true
+  }
+}
+Pagination Example
+To fetch the next page, use the cursor values from the previous response:
+
+curl -X POST "https://wdf7zt4d64.execute-api.us-east-1.amazonaws.com/v1/recsys/internal/histories" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "auth": {
+      "phone_number": "+12345678901",
+      "api_key": "your-api-key-here"
+    },
+    "scope": "self",
+    "descending": true,
+    "limit": 20,
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "timestamp": "2024-01-20T14:45:00Z"
+  }'
+Note: This endpoint is currently 501 Not Implemented. The handler raises NotImplementedError.
+
+2. Get Raw Contexts
+Retrieve raw context data (summaries and JSON context) for specific media items by their IDs.
+
+Endpoint
+POST /v1/recsys/internal/histories/raw_context
+Request Body
+{
+  "auth": {
+    "phone_number": "string",
+    "api_key": "UUID"
+  },
+  "block_ids": ["UUID"]
+}
+Request Parameters
+Parameter	Type	Required	Default	Description
+auth	object	✅ Yes	-	Authentication credentials
+auth.phone_number	string	✅ Yes	-	Phone number in E.164 format
+auth.api_key	UUID	✅ Yes	-	API key for authentication
+block_ids	array[UUID]	✅ Yes	-	Array of block IDs (1-100 items)
+Constraints
+block_ids array must contain between 1 and 100 items
+Each ID must be a valid UUID
+Response
+{
+  "items": [
+    {
+      "id": "UUID",
+      "raw_context": {
+        "summary": "string | null",
+        "json_context": {} | null
+      }
+    }
+  ]
+}
+Response Fields
+Items Array:
+
+Each item is a RawContextItem containing id and raw_context (RawContext)
+If a media item doesn't have raw context data, raw_context will be null
+If a requested ID doesn't exist, it will still be included in the response with raw_context: null
+Status Codes
+200 OK: Success
+400 Bad Request: Invalid request parameters (e.g., empty block_ids array or >100 items)
+401 Unauthorized: Invalid API key
+404 Not Found: User not found
+500 Internal Server Error: Server error
+Example Request
+curl -X POST "https://wdf7zt4d64.execute-api.us-east-1.amazonaws.com/v1/recsys/internal/histories/raw_context" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "auth": {
+      "phone_number": "+12345678901",
+      "api_key": "your-api-key-here"
+    },
+    "block_ids": [
+      "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+    ]
+  }'
+Example Response
+{
+  "items": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "raw_context": {
+        "summary": "A popular indie pop song released in 2024, featuring upbeat melodies and introspective lyrics about modern relationships.",
+        "json_context": {
+          "album": "Album Name",
+          "artist": "Artist Name",
+          "release_date": "2024-01-15",
+          "genre": ["pop", "indie"],
+          "duration": 180,
+          "popularity": 85
+        }
+      }
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "raw_context": {
+        "summary": null,
+        "json_context": null
+      }
+    }
+  ]
+}
+Batch Request Example
+curl -X POST "https://wdf7zt4d64.execute-api.us-east-1.amazonaws.com/v1/recsys/internal/histories/raw_context" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "auth": {
+      "phone_number": "+12345678901",
+      "api_key": "your-api-key-here"
+    },
+    "block_ids": [
+      "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "d4e5f6a7-b8c9-0123-def0-234567890123"
+    ]
+  }'
+3. Submit Locations
+Internal endpoint for submitting location data associated with phone numbers. Creates contacts for phone numbers and stores location data for users that exist in the system.
+
+Endpoint
+POST /internal/locations
+Request Body
+{
+  "auth": {
+    "phone_number": "string",
+    "api_key": "uuid"
+  },
+  "locations": [
+    {
+      "phone_number": "string",
+      "lat": "float",
+      "long": "float",
+      "timestamp": "datetime",
+      "tags": ["string"]
+    }
+  ]
+}
+Request Parameters
+Parameter	Type	Required	Default	Description
+auth	object	✅ Yes	-	Internal API authentication credentials
+auth.phone_number	string	✅ Yes	-	Valid phone number in E.164 format or standard format
+auth.api_key	UUID	✅ Yes	-	Internal API key for authentication
+locations	array	✅ Yes	-	List of location data entries (minimum: 1, maximum: 1000 items)
+locations[].phone_number	string	✅ Yes	-	Phone number associated with this location (validated/normalized)
+locations[].lat	float	✅ Yes	-	Latitude coordinate
+locations[].long	float	✅ Yes	-	Longitude coordinate
+locations[].timestamp	datetime	✅ Yes	-	ISO 8601 datetime when the location was recorded
+locations[].tags	array[string]	❌ No	[]	Tags associated with the location
+Constraints
+locations array must contain between 1 and 1000 items
+Phone numbers are validated and normalized according to PhoneNumberModel validation rules
+Timestamps must be in ISO 8601 format (e.g., 2024-01-15T10:30:00Z)
+Response
+Success Response:
+
+Status Code: 204 No Content
+Body: None
+Status Codes
+204 No Content: Success
+400 Bad Request: Invalid request body structure, invalid phone number format, invalid datetime format, or validation errors (e.g., locations array empty or exceeds 1000 items)
+401 Unauthorized: Invalid or missing authentication credentials, invalid phone_number/api_key combination
+422 Unprocessable Entity: Pydantic validation errors
+500 Internal Server Error: Server-side errors during processing
+Behavior
+Authentication: Validates the provided phone_number and api_key combination using internal authentication
+Contact Creation: Creates contact entries for all unique phone numbers in the locations array (with empty names, update_names=False)
+Location Storage: Writes location data to the database only for phone numbers that map to existing user IDs in the system
+Filtering: Phone numbers that don't correspond to existing users are skipped (no error thrown)
+Example Request
+curl -X POST "https://wdf7zt4d64.execute-api.us-east-1.amazonaws.com/internal/locations" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "auth": {
+      "phone_number": "+1234567890",
+      "api_key": "550e8400-e29b-41d4-a716-446655440000"
+    },
+    "locations": [
+      {
+        "phone_number": "+1987654321",
+        "lat": 40.7128,
+        "long": -74.006,
+        "timestamp": "2024-01-15T10:30:00Z",
+        "tags": ["home", "work"]
+      },
+      {
+        "phone_number": "+1555123456",
+        "lat": 37.7749,
+        "long": -122.4194,
+        "timestamp": "2024-01-15T11:00:00Z",
+        "tags": []
+      }
+    ]
+  }'
+Example Response
+204 No Content
+Notes
+Phone numbers are validated and normalized according to the PhoneNumberModel validation rules
+Duplicate phone numbers in the locations array are deduplicated during contact creation
+Location entries are only persisted for phone numbers that have corresponding user accounts
+The endpoint is idempotent - submitting the same location data multiple times will create multiple database entries
+All timestamps should be provided in ISO 8601 format (e.g., 2024-01-15T10:30:00Z)
+Error Handling
+Error Response Format
+All errors follow a consistent format:
+
+{
+  "detail": "Error message description"
+}
+Common Error Codes
+Status Code	Description	Common Causes
+400	Bad Request	Invalid parameters, validation errors
+401	Unauthorized	Invalid API key
+404	Not Found	User not found (invalid phone number)
+422	Unprocessable Entity	Validation errors in request body
+500	Internal Server Error	Server-side error
+Error Examples
+Invalid API Key
+{
+  "detail": "Invalid API key"
+}
+User Not Found
+{
+  "detail": "User not found"
+}
+Validation Error
+{
+  "detail": "Validation error: block_ids must contain between 1 and 100 items"
+}
+Pagination
+The Internal API uses cursor-based pagination with timestamp and ID cursors for efficient data retrieval.
+
+How It Works
+Initial Request: Send request without id and timestamp parameters
+Response: Receive items and a cursor object
+Next Page: Use cursor.timestamp and cursor.id (if non-null) from the response as timestamp and id in the next request
+No More Pages: When cursor is null, you've reached the end
+Pagination Parameters
+limit: Number of items per page (1-100, default: 20)
+descending: Sort order (true = newest first, false = oldest first)
+id: Cursor ID from previous response (only include when non-null)
+timestamp: Cursor timestamp from previous response
+Pagination Flow Example
+// Page 1: Initial request
+const page1 = await fetch("/v1/recsys/internal/histories", {
+  method: "POST",
+  body: JSON.stringify({
+    auth: { phone_number: "+12345678901", api_key: "your-api-key-here" },
+    limit: 20,
+    descending: true,
+  }),
+});
+
+const page1Data = await page1.json();
+// page1Data.items contains first 20 items
+// page1Data.cursor contains { timestamp, id, limit, descending }
+
+// Page 2: Use cursor from page 1
+const page2 = await fetch("/v1/recsys/internal/histories", {
+  method: "POST",
+  body: JSON.stringify({
+    auth: { phone_number: "+12345678901", api_key: "your-api-key-here" },
+    limit: page1Data.cursor.limit,
+    descending: page1Data.cursor.descending,
+    timestamp: page1Data.cursor.timestamp,
+    ...(page1Data.cursor.id && { id: page1Data.cursor.id }),
+  }),
+});
+
+const page2Data = await page2.json();
+// Continue until cursor is null
+Best Practices
+Consistent Parameters: Keep limit and descending consistent across pages
+Handle Null Cursor: When cursor is null, there are no more pages
+Error Handling: Handle cases where items might be deleted between requests
+Rate Limiting: Be mindful of API rate limits when paginating
+Examples
+Complete Workflow Example
+This example demonstrates fetching user histories, filtering by category, and then retrieving raw context for specific items.
+
+import requests
+import json
+from datetime import datetime
+
+BASE_URL = "https://wdf7zt4d64.execute-api.us-east-1.amazonaws.com"
+
+# Authentication credentials
+AUTH = {
+    "phone_number": "+12345678901",
+    "api_key": "your-api-key-here"
+}
+
+# Step 1: Fetch user histories (music and video only, liked items)
+histories_response = requests.post(
+    f"{BASE_URL}/v1/recsys/internal/histories",
+    json={
+        "auth": AUTH,
+        "scope": "self",
+        "filters": {
+            "data_source_categories": ["music", "video"],
+            "is_liked": True
+        },
+        "descending": True,
+        "limit": 50
+    }
+)
+
+histories_data = histories_response.json()
+print(f"Retrieved {len(histories_data['items'])} liked music/video items")
+
+# Step 2: Extract media IDs
+block_ids = [item["id"] for item in histories_data["items"]]
+
+# Step 3: Fetch raw context for all items
+raw_context_response = requests.post(
+    f"{BASE_URL}/v1/recsys/internal/histories/raw_context",
+    json={
+        "auth": AUTH,
+        "block_ids": block_ids
+    }
+)
+
+raw_context_data = raw_context_response.json()
+
+# Step 4: Combine data
+for history_item in histories_data["items"]:
+    media_id = history_item["id"]
+    raw_context_item = next(
+        (item for item in raw_context_data["items"] if item["id"] == media_id),
+        None
+    )
+
+    print(f"\\nMedia: {history_item['media_info']['display']['text']['short_title']}")
+    print(f"Engagements: {history_item['engagement_info']['count']}")
+    if raw_context_item and raw_context_item["raw_context"]:
+        print(f"Summary: {raw_context_item['raw_context']['summary']}")
+
+# Step 5: Paginate through all results
+cursor = histories_data.get("cursor")
+while cursor:
+    next_page_response = requests.post(
+        f"{BASE_URL}/v1/recsys/internal/histories",
+        json={
+            "auth": AUTH,
+            "scope": "self",
+            "filters": {
+                "data_source_categories": ["music", "video"],
+                "is_liked": True
+            },
+            "descending": cursor["descending"],
+            "limit": cursor["limit"],
+            "timestamp": cursor["timestamp"],
+            **({"id": cursor["id"]} if cursor["id"] else {})**
+        }
+    )
+
+    next_page_data = next_page_response.json()
+    print(f"\\nRetrieved {len(next_page_data['items'])} more items")
+
+    cursor = next_page_data.get("cursor")
+JavaScript/TypeScript Example
+interface Auth {
+  phone_number: string;
+  api_key: string;
+}
+
+interface HistoryItem {
+  id: string;
+  user_info: {
+    user_id: string;
+    first_name: string;
+    last_name: string;
+    profile_picture: string | null;
+  };
+  media_info: MediaInfo;
+  engagement_info: EngagementInfo;
+}
+
+interface PaginatedResponse<T> {
+  items: T[];
+  cursor: {
+    limit: number;
+    timestamp: string | null;
+    id: string | null;
+    descending: boolean;
+  } | null;
+}
+
+async function fetchAllHistories(
+  auth: Auth,
+  filters?: {
+    data_source_categories?: string[];
+    is_liked?: boolean;
+  }
+): Promise<HistoryItem[]> {
+  const allItems: HistoryItem[] = [];
+  let cursor: PaginatedResponse<HistoryItem>["cursor"] = null;
+
+  do {
+    const response = await fetch("/v1/recsys/internal/histories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        auth,
+        scope: "self",
+        filters,
+        descending: true,
+        limit: 100,
+        ...(cursor && {
+          id: cursor.id,
+          timestamp: cursor.timestamp,
+        }),
+      }),
+    });
+
+    const data: PaginatedResponse<HistoryItem> = await response.json();
+    allItems.push(...data.items);
+    cursor = data.cursor;
+  } while (cursor);
+
+  return allItems;
+}
+
+// Usage
+const auth: Auth = {
+  phone_number: "+12345678901",
+  api_key: "your-api-key-here",
+};
+
+const musicHistories = await fetchAllHistories(auth, {
+  data_source_categories: ["music"],
+  is_liked: true,
+});
+
+console.log(`Found ${musicHistories.length} liked music items`);
+Filtering Examples
+Filter by Specific Data Sources
+{
+  "auth": {
+    "phone_number": "+12345678901",
+    "api_key": "your-api-key-here"
+  },
+  "filters": {
+    "data_source_names": ["spotify", "applemusic"]
+  }
+}
+Filter by Category
+{
+  "auth": {
+    "phone_number": "+12345678901",
+    "api_key": "your-api-key-here"
+  },
+  "filters": {
+    "data_source_categories": ["food", "gaming"]
+  }
+}
+Filter Liked Items Only
+{
+  "auth": {
+    "phone_number": "+12345678901",
+    "api_key": "your-api-key-here"
+  },
+  "filters": {
+    "is_liked": true
+  }
+}
+Combined Filters
+{
+  "auth": {
+    "phone_number": "+12345678901",
+    "api_key": "your-api-key-here"
+  },
+  "filters": {
+    "data_source_categories": ["music"],
+    "data_source_names": ["spotify"],
+    "is_liked": true
+  }
+}
+Rate Limiting
+Rate limiting may be applied to prevent abuse. If you encounter rate limit errors:
+
+429 Too Many Requests: Rate limit exceeded
+Wait before retrying
+Consider implementing exponential backoff
+Reduce request frequency if possible
+Changelog
+Version 1.0.0
+Initial release
+Get Internal Histories endpoint
+Get Raw Contexts endpoint
+Cursor-based pagination
+Filtering and scope support
+Acknowledgements
+This documentation page was built with assistance from GPT 5.2.
+
+Last updated: 2024
